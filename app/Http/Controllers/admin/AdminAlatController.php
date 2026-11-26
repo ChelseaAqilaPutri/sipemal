@@ -8,6 +8,7 @@ use App\Models\Kategori;
 use App\Models\LogAktivitas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class AdminAlatController extends Controller
 {
@@ -15,10 +16,9 @@ class AdminAlatController extends Controller
     public function index()
     {
         // Mengambil data alat beserta kategori masing-masing.
-        // Mengurutkan alat berdasarkan ID terkecil ke terbesar.
         $alats = Alat::with('kategori')
-       ->orderBy('id', 'asc')
-       ->get();
+            ->orderBy('id', 'asc')
+            ->get();
 
         // Mengambil kategori untuk pilihan pada form.
         $kategoris = Kategori::orderBy('nama_kategori')->get();
@@ -36,6 +36,7 @@ class AdminAlatController extends Controller
             'kategori_id' => 'required|exists:kategoris,id',
             'jumlah' => 'required|integer|min:0',
             'kondisi' => 'required|in:Baik,Cukup Baik,Rusak Ringan,Rusak Berat',
+            'gambar' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [
             'nama_alat.required' => 'Nama alat wajib diisi.',
             'kategori_id.required' => 'Kategori wajib dipilih.',
@@ -45,12 +46,22 @@ class AdminAlatController extends Controller
             'jumlah.min' => 'Jumlah alat tidak boleh negatif.',
             'kondisi.required' => 'Kondisi alat wajib dipilih.',
             'kondisi.in' => 'Pilihan kondisi alat tidak valid.',
+            'gambar.image' => 'File harus berupa gambar.',
+            'gambar.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'gambar.max' => 'Ukuran gambar maksimal 2 MB.',
         ]);
 
-        // Membuat kode alat otomatis dan menyimpan data alat.
-        
+        // Menyimpan gambar ke storage jika ada gambar yang diunggah.
+        $pathGambar = null;
+
+        if ($request->hasFile('gambar')) {
+            $pathGambar = $request->file('gambar')
+                ->store('alats', 'public');
+        }
+
         // Membuat kode alat baru tanpa menggunakan ulang nomor lama.
-        $alatBaru = DB::transaction(function () use ($validated) {
+        $alatBaru = DB::transaction(function () use ($validated, $pathGambar) {
+
             // Mengunci penghitung agar nomor tidak digunakan bersamaan.
             $penghitung = DB::table('penghitung_kode_alat')
                 ->where('id', 1)
@@ -82,16 +93,16 @@ class AdminAlatController extends Controller
                 STR_PAD_LEFT
             );
 
-            // Menyimpan alat baru. ID database tetap otomatis.
+            // Menyimpan alat baru beserta path gambarnya.
             return Alat::create([
                 'kode_alat' => $kodeAlat,
                 'nama_alat' => $validated['nama_alat'],
                 'kategori_id' => $validated['kategori_id'],
                 'jumlah' => $validated['jumlah'],
                 'kondisi' => $validated['kondisi'],
+                'gambar' => $pathGambar,
             ]);
         });
-
 
         // Mencatat aktivitas setelah alat berhasil disimpan.
         LogAktivitas::create([
@@ -121,15 +132,41 @@ class AdminAlatController extends Controller
             'kategori_id' => 'required|exists:kategoris,id',
             'jumlah' => 'required|integer|min:0',
             'kondisi' => 'required|in:Baik,Cukup Baik,Rusak Ringan,Rusak Berat',
+            'gambar' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'gambar.image' => 'File harus berupa gambar.',
+            'gambar.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'gambar.max' => 'Ukuran gambar maksimal 2 MB.',
         ]);
 
-        // Memperbarui data alat di database.
+        // Menyimpan path gambar lama.
+        $gambarLama = $alat->gambar;
+
+        // Memperbarui data alat.
         $alat->update([
             'nama_alat' => $validated['nama_alat'],
             'kategori_id' => $validated['kategori_id'],
             'jumlah' => $validated['jumlah'],
             'kondisi' => $validated['kondisi'],
         ]);
+
+        // Jika ada gambar baru yang diunggah.
+        if ($request->hasFile('gambar')) {
+
+            // Menyimpan gambar baru.
+            $pathGambar = $request->file('gambar')
+                ->store('alats', 'public');
+
+            // Memperbarui path gambar di database.
+            $alat->update([
+                'gambar' => $pathGambar,
+            ]);
+
+            // Menghapus gambar lama setelah gambar baru tersimpan.
+            if ($gambarLama) {
+                Storage::disk('public')->delete($gambarLama);
+            }
+        }
 
         // Mencatat aktivitas perubahan data alat.
         LogAktivitas::create([
@@ -157,9 +194,15 @@ class AdminAlatController extends Controller
         // Menyimpan informasi sebelum alat dihapus.
         $namaAlat = $alat->nama_alat;
         $kodeAlat = $alat->kode_alat;
+        $gambar = $alat->gambar;
 
         // Menghapus alat terlebih dahulu.
         $alat->delete();
+
+        // Menghapus gambar yang tersimpan jika ada.
+        if ($gambar) {
+            Storage::disk('public')->delete($gambar);
+        }
 
         // Mencatat aktivitas setelah penghapusan berhasil.
         LogAktivitas::create([

@@ -773,6 +773,92 @@ button.logout {
     color: #B91C1C;
 }
 
+/* Thumbnail gambar alat pada tabel */
+.gambar-alat {
+    width: 65px;
+    height: 55px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #E2E8F0;
+}
+
+/* Tampilan jika alat belum memiliki gambar */
+.gambar-kosong {
+    width: 65px;
+    height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F1F5F9;
+    color: #94A3B8;
+    border-radius: 6px;
+    font-size: 11px;
+}
+
+/* Preview gambar pada form */
+.preview-gambar {
+    width: 100px;
+    height: 85px;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid #E2E8F0;
+    margin-top: 8px;
+}
+
+
+/* Tombol preview gambar alat */
+.preview-trigger {
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+}
+
+.gambar-alat {
+    width: 75px;
+    height: 65px;
+    object-fit: cover;
+    border-radius: 6px;
+    transition: transform 0.2s ease;
+}
+
+.preview-trigger:hover .gambar-alat {
+    transform: scale(1.08);
+}
+
+/* Popup preview gambar */
+.lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.85);
+    align-items: center;
+    justify-content: center;
+    padding: 25px;
+}
+
+.lightbox.aktif {
+    display: flex;
+}
+
+.lightbox img {
+    max-width: 90%;
+    max-height: 85vh;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.lightbox-tutup {
+    position: absolute;
+    top: 20px;
+    right: 30px;
+    background: transparent;
+    border: none;
+    color: white;
+    font-size: 36px;
+    cursor: pointer;
+}
 
 
     </style>
@@ -918,6 +1004,7 @@ button.logout {
             <thead>
                 <tr>
                     <th>ID</th>
+                    <th>Gambar</th>
                     <th>Nama Alat</th>
                     <th>Kategori</th>
                     <th>Jumlah</th>
@@ -933,10 +1020,32 @@ button.logout {
     @forelse ($alats as $alat)
         <tr>
             {{-- Kode alat --}}
-            <td>{{ $alat->kode_alat }}</td>
+<td>{{ $alat->kode_alat }}</td>
 
-            {{-- Nama alat --}}
-            <td>{{ $alat->nama_alat }}</td>
+{{-- Gambar alat yang bisa diklik untuk preview --}}
+<td>
+    @if ($alat->gambar)
+        <button
+            type="button"
+            class="preview-trigger"
+            onclick="bukaPreview('{{ asset('storage/' . $alat->gambar) }}')"
+            title="Lihat gambar alat"
+        >
+            <img
+                src="{{ asset('storage/' . $alat->gambar) }}"
+                alt="{{ $alat->nama_alat }}"
+                class="gambar-alat"
+            >
+        </button>
+    @else
+        <span style="color: #94A3B8; font-size: 12px;">
+            Belum ada
+        </span>
+    @endif
+</td>
+
+{{-- Nama alat --}}
+<td>{{ $alat->nama_alat }}</td>
 
             {{-- Nama kategori dari relasi kategori --}}
             <td>{{ $alat->kategori->nama_kategori ?? '-' }}</td>
@@ -970,6 +1079,7 @@ button.logout {
                    class="btn-edit"
                    data-id="{{ $alat->id }}"
                    data-kategori-id="{{ $alat->kategori_id }}"
+                   data-gambar="{{ $alat->gambar ? asset('storage/' . $alat->gambar) : '' }}"
                 >
                    Edit
                 </button>
@@ -996,7 +1106,7 @@ button.logout {
     @empty
         {{-- Ditampilkan jika belum ada data alat --}}
         <tr>
-            <td colspan="6" style="text-align: center; padding: 24px;">
+            <td colspan="7" style="text-align: center; padding: 24px;">
                 Belum ada data alat.
             </td>
         </tr>
@@ -1025,7 +1135,36 @@ button.logout {
 
         <!-- Form input data alat -->
        {{-- Form untuk menyimpan data alat baru ke database --}}
-         <form id="formAlat" action="{{ route('admin.alat.store') }}" method="POST">
+         <form
+    id="formAlat"
+    action="{{ route('admin.alat.store') }}"
+    method="POST"
+    enctype="multipart/form-data"
+>
+
+{{-- Upload gambar alat --}}
+<div class="form-group">
+    <label for="gambarAlat">Gambar Alat</label>
+
+    <input
+        type="file"
+        id="gambarAlat"
+        name="gambar"
+        accept="image/jpeg,image/png,image/webp"
+    >
+
+    <small style="color: #64748B;">
+        Format JPG, PNG, atau WEBP. Maksimal 2 MB.
+    </small>
+
+    <img
+        id="previewGambarAlat"
+        class="preview-gambar"
+        style="display: none;"
+        alt="Preview gambar alat"
+    >
+</div>
+
        @csrf
 
             <!-- Input nama alat -->
@@ -1192,7 +1331,36 @@ button.logout {
 
         <!-- Form edit data alat -->       
          {{-- Form untuk memperbarui data alat --}}
-        <form id="formEditAlat" method="POST">
+        <form
+    id="formEditAlat"
+    method="POST"
+    enctype="multipart/form-data"
+>
+
+{{-- Menampilkan gambar lama dan pilihan gambar baru --}}
+<div class="form-group">
+    <label for="editGambarAlat">Gambar Alat</label>
+
+    <img
+        id="previewEditGambar"
+        class="preview-gambar"
+        style="display: none;"
+        alt="Gambar alat saat ini"
+    >
+
+    <input
+        type="file"
+        id="editGambarAlat"
+        name="gambar"
+        accept="image/jpeg,image/png,image/webp"
+    >
+
+    <small style="color: #64748B;">
+        Kosongkan jika tidak ingin mengganti gambar.
+        Maksimal 2 MB.
+    </small>
+</div>
+
         @csrf
         @method('PUT')
 
@@ -1329,6 +1497,10 @@ const editKategoriAlat = document.getElementById('editKategoriAlat');
 const editJumlahAlat = document.getElementById('editJumlahAlat');
 const editKondisiAlat = document.getElementById('editKondisiAlat');
 
+// Mengambil input gambar dan preview gambar Edit.
+const editGambarAlat = document.getElementById('editGambarAlat');
+const previewEditGambar = document.getElementById('previewEditGambar');
+
 // Menutup modal Edit Alat
 function tutupModalEditAlat() {
     modalEditAlat.classList.remove('active');
@@ -1356,14 +1528,24 @@ tbodyAlat.addEventListener('click', function (event) {
 
     // Mengisi form Edit dengan data yang ditampilkan.
     editIdAlat.value = id;
-    editNamaAlat.value = kolom[1].textContent.trim();
+    // Mengisi form Edit sesuai posisi kolom tabel terbaru.
+editNamaAlat.value = kolom[2].textContent.trim();
+editKategoriAlat.value = tombolEdit.dataset.kategoriId;
+editJumlahAlat.value = kolom[4].textContent.replace('Unit', '').trim();
+editKondisiAlat.value = kolom[5].textContent.trim();
 
-    // Mengisi dropdown menggunakan ID kategori, bukan nama kategori.
-    editKategoriAlat.value = tombolEdit.dataset.kategoriId;
+// Mengosongkan pilihan gambar baru setiap modal dibuka.
+editGambarAlat.value = '';
 
-    // Mengisi jumlah dan kondisi alat.
-    editJumlahAlat.value = kolom[3].textContent.replace('Unit', '').trim();
-    editKondisiAlat.value = kolom[4].textContent.trim();
+// Menampilkan gambar lama jika tersedia.
+const gambarLama = tombolEdit.dataset.gambar;
+
+if (gambarLama) {
+    previewEditGambar.src = gambarLama;
+    previewEditGambar.style.display = 'block';
+} else {
+    previewEditGambar.style.display = 'none';
+}
 
     // Menentukan alamat tujuan form berdasarkan ID alat.
     formEditAlat.action = `/admin/alat/${id}`;
@@ -1385,7 +1567,80 @@ modalEditAlat.addEventListener('click', function (event) {
     }
 });
 
+// Preview gambar ketika Admin memilih gambar baru.
+const gambarAlat = document.getElementById('gambarAlat');
+const previewGambarAlat = document.getElementById('previewGambarAlat');
 
+gambarAlat.addEventListener('change', function () {
+    const file = this.files[0];
+
+    if (file) {
+        previewGambarAlat.src = URL.createObjectURL(file);
+        previewGambarAlat.style.display = 'block';
+    } else {
+        previewGambarAlat.style.display = 'none';
+    }
+});
+
+// Preview gambar baru pada form Edit.
+editGambarAlat.addEventListener('change', function () {
+    const file = this.files[0];
+
+    if (file) {
+        previewEditGambar.src = URL.createObjectURL(file);
+        previewEditGambar.style.display = 'block';
+    }
+});
+
+
+</script>
+
+<!-- Popup preview gambar alat -->
+<div class="lightbox" id="lightboxGambar" onclick="tutupPreview()">
+
+    <button
+        type="button"
+        class="lightbox-tutup"
+        onclick="tutupPreview()"
+        aria-label="Tutup preview"
+    >
+        &times;
+    </button>
+
+    <img
+        id="gambarPreviewBesar"
+        src=""
+        alt="Preview gambar alat"
+        onclick="event.stopPropagation()"
+    >
+
+</div>
+
+<script>
+// Membuka popup preview gambar alat.
+function bukaPreview(url) {
+    const lightbox = document.getElementById('lightboxGambar');
+    const gambar = document.getElementById('gambarPreviewBesar');
+
+    gambar.src = url;
+    lightbox.classList.add('aktif');
+}
+
+// Menutup popup preview.
+function tutupPreview() {
+    const lightbox = document.getElementById('lightboxGambar');
+    const gambar = document.getElementById('gambarPreviewBesar');
+
+    lightbox.classList.remove('aktif');
+    gambar.src = '';
+}
+
+// Menutup popup menggunakan tombol Escape.
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        tutupPreview();
+    }
+});
 </script>
 
 </body>

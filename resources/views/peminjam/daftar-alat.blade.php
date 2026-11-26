@@ -132,6 +132,28 @@
     font-weight: 600;
 }
 
+/* Gambar alat pada tabel peminjam */
+.gambar-alat {
+    width: 65px;
+    height: 55px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #E2E8F0;
+}
+
+/* Tampilan jika alat belum memiliki gambar */
+.gambar-kosong {
+    width: 65px;
+    height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #F1F5F9;
+    color: #94A3B8;
+    border-radius: 6px;
+    font-size: 10px;
+}
+
 /* Jumlah alat */
 .alat-table .jumlah-alat {
     color: #1E293B;
@@ -544,6 +566,67 @@ body {
     cursor: default;
 }
 
+
+.gambar-alat {
+    transition: transform 0.2s ease;
+}
+
+.gambar-alat:hover {
+    transform: scale(1.08);
+}
+
+/* Tombol untuk membuka preview gambar */
+.preview-trigger {
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+}
+
+.preview-trigger .gambar-alat {
+    transition: transform 0.2s ease;
+}
+
+.preview-trigger:hover .gambar-alat {
+    transform: scale(1.08);
+}
+
+/* Latar belakang popup */
+.lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.85);
+    align-items: center;
+    justify-content: center;
+    padding: 25px;
+}
+
+.lightbox.aktif {
+    display: flex;
+}
+
+/* Gambar besar di popup */
+.lightbox img {
+    max-width: 90%;
+    max-height: 85vh;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+/* Tombol tutup */
+.lightbox-tutup {
+    position: absolute;
+    top: 20px;
+    right: 30px;
+    background: transparent;
+    border: none;
+    color: white;
+    font-size: 36px;
+    cursor: pointer;
+}
+
     </style>
 </head>
 <body>
@@ -694,6 +777,7 @@ body {
         <thead>
             <tr>
                 <th>ID ALAT</th>
+                <th>GAMBAR</th>
                 <th>NAMA ALAT</th>
                 <th>KATEGORI</th>
                 <th>JUMLAH</th>
@@ -708,6 +792,32 @@ body {
                 <tr>
                     <!-- Kode alat -->
                     <td>{{ $alat->kode_alat }}</td>
+
+                    <!-- Gambar alat -->
+                   <td>
+                    
+                    @if ($alat->gambar)
+    <button
+        type="button"
+        class="preview-trigger"
+        onclick="bukaPreview(
+            '{{ asset('storage/' . $alat->gambar) }}',
+            '{{ addslashes($alat->nama_alat) }}'
+        )"
+        title="Lihat gambar {{ $alat->nama_alat }}"
+    >
+        <img
+            src="{{ asset('storage/' . $alat->gambar) }}"
+            alt="{{ $alat->nama_alat }}"
+            class="gambar-alat"
+        >
+    </button>
+@else
+    <div class="gambar-kosong">
+        Belum ada
+    </div>
+@endif
+</td>
 
                     <!-- Nama alat -->
                     <td class="nama-alat">
@@ -795,7 +905,7 @@ body {
             @empty
                 <!-- Ditampilkan jika database belum memiliki data alat -->
                 <tr>
-                    <td colspan="6" style="text-align: center; padding: 24px;">
+                    <td colspan="7" style="text-align: center; padding: 24px;">
                         Belum ada data alat.
                     </td>
                 </tr>
@@ -810,6 +920,27 @@ body {
         </section>
 
     </main>
+</div>
+
+<!-- Popup preview gambar alat -->
+<div class="lightbox" id="lightboxGambar" onclick="tutupPreview()">
+
+    <button
+        type="button"
+        class="lightbox-tutup"
+        onclick="tutupPreview()"
+        aria-label="Tutup preview"
+    >
+        &times;
+    </button>
+
+    <img
+        id="gambarPreviewBesar"
+        src=""
+        alt="Preview gambar alat"
+        onclick="event.stopPropagation()"
+    >
+
 </div>
 
 
@@ -827,6 +958,35 @@ document.querySelector('input[name="cari"]').addEventListener('keydown', functio
         this.form.submit();
     }
 });
+
+// Membuka popup preview gambar alat.
+function bukaPreview(url, nama) {
+    const lightbox = document.getElementById('lightboxGambar');
+    const gambar = document.getElementById('gambarPreviewBesar');
+
+    gambar.src = url;
+    gambar.alt = nama;
+
+    lightbox.classList.add('aktif');
+}
+
+// Menutup popup preview.
+function tutupPreview() {
+    const lightbox = document.getElementById('lightboxGambar');
+    const gambar = document.getElementById('gambarPreviewBesar');
+
+    lightbox.classList.remove('aktif');
+    gambar.src = '';
+}
+
+// Menutup popup menggunakan tombol Escape.
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        tutupPreview();
+    }
+});
+
+
 </script>
 
 </body>

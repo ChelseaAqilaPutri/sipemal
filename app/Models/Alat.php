@@ -16,6 +16,7 @@ class Alat extends Model
         'kategori_id',
         'jumlah',
         'kondisi',
+        'gambar',
     ];
 
     public function kategori(): BelongsTo
